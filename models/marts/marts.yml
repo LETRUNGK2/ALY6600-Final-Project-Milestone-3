@@ -1,0 +1,254 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: Customer dimension with SCD Type 2 history.
+
+    columns:
+      - name: customer_key
+        description: >
+          Each customer version must have a unique key.
+          Duplicate keys could inflate historical customer
+          revenue. Missing keys would prevent fact joins.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_restaurant
+    description: Restaurant and cuisine information.
+
+    columns:
+      - name: restaurant_key
+        description: >
+          Duplicate keys could inflate revenue by cuisine,
+          including the Salads revenue calculation.
+          Missing keys would prevent restaurant joins.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_item
+    description: Menu item and registered restaurant information.
+
+    columns:
+      - name: item_key
+        description: >
+          Duplicate keys could inflate quantities and revenue
+          when analyzing individual menu items.
+          Missing keys would prevent product joins.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_driver
+    description: Delivery driver information.
+
+    columns:
+      - name: driver_key
+        description: >
+          Duplicate keys could inflate delivery counts and
+          revenue attributed to individual drivers.
+          Missing keys would prevent driver joins.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_date
+    description: Continuous calendar dimension.
+
+    columns:
+      - name: date_key
+        description: >
+          Duplicate dates could inflate daily and monthly
+          revenue. Missing keys would affect time-series joins.
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_order_context
+    description: Order status and payment method combinations.
+
+    columns:
+      - name: order_context_key
+        description: >
+          Each context combination must have a unique key.
+          Duplicate or missing keys would affect revenue
+          and order counts by status and payment method.
+        tests:
+          - unique
+          - not_null
+
+      - name: order_status
+        description: >
+          Invalid status values could cause cancelled orders
+          to be incorrectly included in delivered revenue.
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['delivered', 'cancelled']
+
+  - name: fct_order_lines
+    description: >
+      One row per retained order line with revenue measures
+      and data quality indicators.
+
+    columns:
+      - name: order_line_key
+        description: >
+          Every retained order line must have a unique key.
+          Duplicates would overstate quantities and revenue.
+          Missing keys would prevent transaction identification.
+        tests:
+          - unique
+          - not_null
+
+      - name: customer_key
+        description: >
+          Every line must reference a valid customer version.
+          Missing or invalid keys would affect customer
+          spending and regional revenue analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+
+      - name: restaurant_key
+        description: >
+          Every line must reference a valid restaurant.
+          Missing or invalid keys would cause revenue
+          to disappear from cuisine-level reports.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_restaurant')
+                field: restaurant_key
+
+      - name: item_key
+        description: >
+          Every line must reference a valid menu item.
+          Missing or invalid keys would cause incomplete
+          product demand and category revenue analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_item')
+                field: item_key
+
+      - name: driver_key
+        description: >
+          Every line must reference a valid driver.
+          Missing or invalid keys would affect delivery
+          performance analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_driver')
+                field: driver_key
+
+      - name: date_key
+        description: >
+          Every line must reference a valid calendar date.
+          Missing or invalid dates would cause incomplete
+          monthly revenue and running total calculations.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+      - name: order_context_key
+        description: >
+          Every line must reference a valid order context.
+          Missing or invalid keys would affect payment
+          and order status analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_order_context')
+                field: order_context_key
+
+  - name: fct_orders
+    description: >
+      One row per customer order, supporting order counts,
+      average order value and tips.
+
+    columns:
+      - name: order_key
+        description: >
+          Each order must have a unique surrogate key.
+          Duplicate orders would inflate revenue and tips.
+          Missing keys would prevent order identification.
+        tests:
+          - unique
+          - not_null
+
+      - name: order_id
+        description: >
+          Each original order ID must appear exactly once.
+          Duplicate or missing IDs would make order counts
+          and average order value unreliable.
+        tests:
+          - unique
+          - not_null
+
+      - name: customer_key
+        description: >
+          Missing or invalid customer keys would prevent
+          accurate customer AOV and spending analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+
+      - name: restaurant_key
+        description: >
+          Missing or invalid restaurant keys would affect
+          restaurant order counts and average order value.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_restaurant')
+                field: restaurant_key
+
+      - name: driver_key
+        description: >
+          Missing or invalid driver keys would affect
+          delivery counts and tip analysis by driver.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_driver')
+                field: driver_key
+
+      - name: date_key
+        description: >
+          Missing or invalid dates would cause incomplete
+          monthly order counts and revenue trends.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+
+      - name: order_context_key
+        description: >
+          Missing or invalid context keys would affect
+          delivered order counts and payment analysis.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_order_context')
+                field: order_context_key

@@ -1,0 +1,101 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: Cleaned order transactions before deduplication.
+
+    columns:
+      - name: order_id
+        description: >
+          Every order line must belong to an order.
+          Missing IDs would affect order counts and AOV.
+        tests:
+          - not_null
+
+      - name: quantity
+        description: >
+          Quantity is required to calculate sales volume
+          and identify abnormal purchases.
+        tests:
+          - not_null
+
+      - name: order_status
+        description: >
+          Incorrect status values could include cancelled
+          orders in delivered revenue.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['delivered', 'cancelled']
+
+      - name: payment_method
+        description: >
+          Missing or invalid payment methods would make
+          payment performance analysis unreliable.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['card', 'paypal', 'apple_pay']
+
+  - name: stg_customers
+    description: Cleaned customer master information.
+
+    columns:
+      - name: customer_id
+        description: >
+          Duplicate customer IDs could create multiple snapshot
+          records and inflate customer revenue after joining.
+          Missing IDs would prevent customer attribution.
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_restaurants
+    description: Cleaned restaurant master information.
+
+    columns:
+      - name: restaurant_id
+        description: >
+          Duplicate restaurant IDs could multiply order lines
+          and overstate revenue by restaurant or cuisine.
+          Missing IDs would prevent restaurant attribution.
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_menu_items
+    description: Cleaned menu item master information.
+
+    columns:
+      - name: item_id
+        description: >
+          Duplicate item IDs could inflate product sales
+          when joined to the order-line fact.
+          Missing IDs would prevent item-level analysis.
+        tests:
+          - unique
+          - not_null
+
+      - name: item_category
+        description: >
+          Invalid categories would split or incorrectly
+          classify revenue by menu item category.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['appetizer', 'dessert', 'drink', 'entree', 'side']
+
+  - name: stg_drivers
+    description: Cleaned delivery driver information.
+
+    columns:
+      - name: driver_id
+        description: >
+          Duplicate driver IDs could inflate delivery counts.
+          Missing IDs would prevent driver performance analysis.
+        tests:
+          - unique
+          - not_null

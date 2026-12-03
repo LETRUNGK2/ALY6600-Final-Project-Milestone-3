@@ -1,0 +1,33 @@
+version: 2
+
+data_tests:
+  - name: assert_adjusted_revenue
+    description: >
+      During profiling, I found 62 order lines with a
+      quantity of 99. These records significantly inflated
+      delivered revenue in Milestone 2.
+
+      This test ensures that abnormal quantities and
+      cancelled orders do not contribute to adjusted
+      delivered revenue. If it fails, cuisine revenue
+      and customer spending could be overstated.
+
+  - name: assert_fact_revenue_reconciliation
+    description: >
+      My design contains two fact tables at different grains.
+      Both tables must report the same revenue for each order.
+
+      If this test fails, the order-level and item-level
+      reports may show different revenue figures. This could
+      indicate duplicated or missing transactions during
+      transformation.
+
+  - name: assert_customer_scd_matches
+    description: >
+      The customer dimension uses SCD Type 2 to preserve
+      changes in customer geography and loyalty tier.
+
+      Each order must match exactly one customer version
+      based on its transaction timestamp. Multiple matches
+      could inflate historical revenue, while missing
+      matches could make customer reports incomplete.
